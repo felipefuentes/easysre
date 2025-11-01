@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SRE 2026 - Pitch Deck Interativo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+        .slide-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 24px;
+            padding: 24px;
+        }
+        .slide {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 32px;
+            min-height: 400px;
+            cursor: grab;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+            position: relative;
+        }
+        .slide:hover {
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+            transform: translateY(-4px);
+        }
+        .slide.dragging {
+            opacity: 0.7;
+            cursor: grabbing;
+            border-color: #3b82f6;
+        }
+        .slide-number {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: #e0e7ff;
+            color: #3730a3;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        .editable {
+            cursor: text;
+            padding: 4px 8px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+        .editable:hover {
+            background-color: #f3f4f6;
+        }
+        .editable:focus {
+            outline: none;
+            background-color: #fef3c7;
+            border: 1px solid #fbbf24;
+        }
+        .slide-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #1f2937;
+            margin-bottom: 16px;
+        }
+        .slide-subtitle {
+            font-size: 16px;
+            color: #6b7280;
+            margin-bottom: 24px;
+        }
+        .slide-content {
+            font-size: 14px;
+            color: #374151;
+            line-height: 1.6;
+        }
+        .stat-box {
+            background: #f0f9ff;
+            border-left: 4px solid #0284c7;
+            padding: 16px;
+            margin: 12px 0;
+            border-radius: 4px;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #0284c7;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #0c4a6e;
+            margin-top: 4px;
+        }
+        .list-item {
+            display: flex;
+            gap: 12px;
+            margin: 8px 0;
+            font-size: 14px;
+            color: #374151;
+        }
+        .list-item::before {
+            content: "▸";
+            color: #3b82f6;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        .header {
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            color: white;
+            padding: 32px;
+            margin-bottom: 24px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header-content h1 {
+            font-size: 36px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        .header-content p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+        .controls {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 20px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: #0284c7;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #0369a1;
+        }
+        .btn-secondary {
+            background: #e5e7eb;
+            color: #374151;
+        }
+        .btn-secondary:hover {
+            background: #d1d5db;
+        }
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.show {
+            display: flex;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 32px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #1f2937;
+        }
+        .modal-close {
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            color: #6b7280;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .modal-close:hover {
+            color: #1f2937;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #374151;
+            font-size: 14px;
+        }
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #0284c7;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
+        }
+        @media print {
+            body {
+                background: white;
+            }
+            .header {
+                page-break-after: avoid;
+            }
+            .slide {
+                page-break-inside: avoid;
+                break-inside: avoid;
+                margin-bottom: 24px;
+            }
+            .controls {
+                display: none;
+            }
+            .slide-container {
+                grid-template-columns: 1fr;
+                gap: 32px;
+            }
+        }
+        .drag-handle {
+            cursor: grab;
+            color: #9ca3af;
+            font-size: 20px;
+            margin-right: 8px;
+            display: inline-block;
+        }
+        .slide:hover .drag-handle {
+            color: #3b82f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div class="container mx-auto max-w-7xl py-8">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-content">
+                <h1>SRE 2026</h1>
+                <p>Planejamento Estratégico de Engenharia de Confiabilidade</p>
+            </div>
+            <div style="font-size: 48px;">📊</div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <button class="btn btn-primary" onclick="addSlide()">+ Novo Card</button>
+            <button class="btn btn-secondary" onclick="openExportModal()">📥 Exportar PDF</button>
+            <button class="btn btn-secondary" onclick="resetOrder()">🔄 Resetar Ordem</button>
+            <button class="btn btn-secondary" onclick="toggleEditMode()">✏️ Modo Edição</button>
+        </div>
+
+        <!-- Slides Container -->
+        <div class="slide-container" id="slideContainer">
+            <!-- Slides serão inseridos aqui via JavaScript -->
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div id="exportModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeExportModal()">&times;</span>
+            <div class="modal-header">Exportar como PDF</div>
+            <div class="form-group">
+                <label>Nome do arquivo:</label>
+                <input type="text" id="pdfFileName" value="SRE-2026-Pitch-Deck" />
+            </div>
+            <div class="form-group">
+                <label>Orientação:</label>
+                <select id="pdfOrientation" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px;">
+                    <option value="portrait">Retrato</option>
+                    <option value="landscape">Paisagem</option>
+                </select>
+            </div>
+            <div style="margin-top: 24px; display: flex; gap: 12px;">
+                <button class="btn btn-primary" onclick="exportToPDF()" style="flex: 1;">Exportar</button>
+                <button class="btn btn-secondary" onclick="closeExportModal()" style="flex: 1;">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dados dos slides
+        let slides = [
+            {
+                id: 1,
+                title: "Cenário Atual",
+                subtitle: "O que entregamos hoje",
+                content: "Equipe: 19 profissionais SRE\nCusto Anual: R$ 3.770.000\nPilares: 6 frentes de engenharia\n\nDisponibilidade: 99,94%\nIncidentes Resolvidos: 467/ano\nMudanças Implementadas: 856/ano"
+            },
+            {
+                id: 2,
+                title: "Oportunidades Não Exploradas",
+                subtitle: "O que falta para crescer",
+                content: "❌ Falta de time dedicado para Observability\n❌ Maturidade baixa em Jornadas (1/5)\n❌ Plantão insuficiente (3 profissionais, precisa 4)\n❌ Horas extras impactando entregas\n❌ Gestão de conhecimento incompleta\n❌ Custo Cloud não otimizado (R$ 11M/ano)"
+            },
+            {
+                id: 3,
+                title: "Escopo SRE 2026",
+                subtitle: "O que queremos fazer",
+                content: "✓ Observability: Implementar OpenTelemetry e SLI/SLO\n✓ Jornadas: Mapear 109 jornadas, evoluir batch\n✓ Infraestrutura: Decom sistemático, FinOps\n✓ Pessoas: Novo turno, eliminar horas extras\n✓ Conhecimento: Documentar 100% incidentes\n✓ Qualidade: Reduzir vulnerabilidades e riscos"
+            },
+            {
+                id: 4,
+                title: "Investimento Necessário",
+                subtitle: "Custo e benefícios",
+                content: "Equipe 2026: 23 profissionais (+4)\nCusto Anual: R$ 4.370.000\nInvestimento Adicional: +R$ 600.000\n\nBenefícios:\n✓ Eliminação de horas extras\n✓ Redução de aging de tickets\n✓ Maturidade operacional aumentada\n✓ Melhor cobertura de plantão"
+            },
+            {
+                id: 5,
+                title: "Próximos Passos",
+                subtitle: "Roadmap de implementação",
+                content: "Q1 2026: Constituir time de Observability\nQ1-Q2 2026: Implementar novo turno\nQ2 2026: Iniciar mapeamento de jornadas\nQ2-Q3 2026: Decom sistemático de servidores\nQ3-Q4 2026: Consolidar SLI/SLO e alertas\nQ4 2026: Avaliação de maturidade final"
+            }
+        ];
+
+        let editMode = false;
+        let draggedElement = null;
+
+        // Renderizar slides
+        function renderSlides() {
+            const container = document.getElementById('slideContainer');
+            container.innerHTML = '';
+            
+            slides.forEach((slide, index) => {
+                const slideEl = document.createElement('div');
+                slideEl.className = 'slide';
+                slideEl.draggable = true;
+                slideEl.id = `slide-${slide.id}`;
+                
+                const contentLines = slide.content.split('\n').map(line => 
+                    `<div class="list-item">${escapeHtml(line)}</div>`
+                ).join('');
+                
+                slideEl.innerHTML = `
+                    <div class="slide-number">${index + 1}</div>
+                    <div class="drag-handle">⋮⋮</div>
+                    <div class="slide-title editable" data-field="title" onclick="editField(event, ${slide.id})">${escapeHtml(slide.title)}</div>
+                    <div class="slide-subtitle editable" data-field="subtitle" onclick="editField(event, ${slide.id})">${escapeHtml(slide.subtitle)}</div>
+                    <div class="slide-content" data-field="content" onclick="editField(event, ${slide.id})" style="cursor: text; padding: 8px; border-radius: 4px; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f3f4f6'" onmouseout="this.style.backgroundColor='transparent'">
+                        ${contentLines}
+                    </div>
+                    <div style="margin-top: 16px; display: flex; gap: 8px;">
+                        <button class="btn btn-secondary" onclick="editSlide(${slide.id})" style="font-size: 12px; padding: 6px 12px;">Editar</button>
+                        <button class="btn btn-danger" onclick="deleteSlide(${slide.id})" style="font-size: 12px; padding: 6px 12px;">Deletar</button>
+                    </div>
+                `;
+                
+                slideEl.addEventListener('dragstart', handleDragStart);
+                slideEl.addEventListener('dragover', handleDragOver);
+                slideEl.addEventListener('drop', handleDrop);
+                slideEl.addEventListener('dragend', handleDragEnd);
+                
+                container.appendChild(slideEl);
+            });
+        }
+
+        // Drag and Drop
+        function handleDragStart(e) {
+            draggedElement = this;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (this !== draggedElement) {
+                this.style.opacity = '0.5';
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            if (this !== draggedElement) {
+                const allSlides = Array.from(document.querySelectorAll('.slide'));
+                const draggedIndex = allSlides.indexOf(draggedElement);
+                const targetIndex = allSlides.indexOf(this);
+                
+                if (draggedIndex < targetIndex) {
+                    draggedElement.parentNode.insertBefore(draggedElement, this.nextSibling);
+                } else {
+                    draggedElement.parentNode.insertBefore(draggedElement, this);
+                }
+                
+                updateSlidesOrder();
+            }
+        }
+
+        function handleDragEnd(e) {
+            document.querySelectorAll('.slide').forEach(slide => {
+                slide.classList.remove('dragging');
+                slide.style.opacity = '1';
+            });
+        }
+
+        function updateSlidesOrder() {
+            const container = document.getElementById('slideContainer');
+            const slideElements = container.querySelectorAll('.slide');
+            const newOrder = [];
+            
+            slideElements.forEach(el => {
+                const id = parseInt(el.id.split('-')[1]);
+                newOrder.push(slides.find(s => s.id === id));
+            });
+            
+            slides = newOrder;
+        }
+
+        // Editar campo inline
+        function editField(e, slideId) {
+            if (!editMode) return;
+            
+            const field = e.target.dataset.field;
+            if (!field) return;
+            
+            const slide = slides.find(s => s.id === slideId);
+            const currentValue = slide[field];
+            
+            const input = document.createElement('textarea');
+            input.value = currentValue;
+            input.className = 'form-group';
+            input.style.width = '100%';
+            input.style.minHeight = '100px';
+            
+            e.target.replaceWith(input);
+            input.focus();
+            
+            function saveChange() {
+                slide[field] = input.value;
+                renderSlides();
+            }
+            
+            input.addEventListener('blur', saveChange);
+            input.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.key === 'Enter') {
+                    saveChange();
+                }
+            });
+        }
+
+        // Editar slide em modal
+        function editSlide(slideId) {
+            const slide = slides.find(s => s.id === slideId);
+            const modal = document.createElement('div');
+            modal.className = 'modal show';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <span class="modal-close" onclick="this.parentElement.parentElement.remove()">&times;</span>
+                    <div class="modal-header">Editar Card</div>
+                    <div class="form-group">
+                        <label>Título:</label>
+                        <input type="text" id="editTitle" value="${escapeHtml(slide.title)}" />
+                    </div>
+                    <div class="form-group">
+                        <label>Subtítulo:</label>
+                        <input type="text" id="editSubtitle" value="${escapeHtml(slide.subtitle)}" />
+                    </div>
+                    <div class="form-group">
+                        <label>Conteúdo:</label>
+                        <textarea id="editContent">${escapeHtml(slide.content)}</textarea>
+                    </div>
+                    <div style="margin-top: 24px; display: flex; gap: 12px;">
+                        <button class="btn btn-primary" onclick="saveSlideEdit(${slideId}, this.parentElement.parentElement.parentElement)" style="flex: 1;">Salvar</button>
+                        <button class="btn btn-secondary" onclick="this.parentElement.parentElement.parentElement.remove()" style="flex: 1;">Cancelar</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function saveSlideEdit(slideId, modal) {
+            const slide = slides.find(s => s.id === slideId);
+            slide.title = document.getElementById('editTitle').value;
+            slide.subtitle = document.getElementById('editSubtitle').value;
+            slide.content = document.getElementById('editContent').value;
+            modal.remove();
+            renderSlides();
+        }
+
+        // Adicionar novo slide
+        function addSlide() {
+            const newId = Math.max(...slides.map(s => s.id), 0) + 1;
+            slides.push({
+                id: newId,
+                title: 'Novo Card',
+                subtitle: 'Clique para editar',
+                content: 'Adicione seu conteúdo aqui'
+            });
+            renderSlides();
+        }
+
+        // Deletar slide
+        function deleteSlide(slideId) {
+            if (confirm('Tem certeza que deseja deletar este card?')) {
+                slides = slides.filter(s => s.id !== slideId);
+                renderSlides();
+            }
+        }
+
+        // Resetar ordem
+        function resetOrder() {
+            slides.sort((a, b) => a.id - b.id);
+            renderSlides();
+        }
+
+        // Toggle modo edição
+        function toggleEditMode() {
+            editMode = !editMode;
+            const btn = event.target;
+            if (editMode) {
+                btn.style.background = '#10b981';
+                btn.textContent = '✓ Modo Edição Ativo';
+            } else {
+                btn.style.background = '#e5e7eb';
+                btn.style.color = '#374151';
+                btn.textContent = '✏️ Modo Edição';
+            }
+        }
+
+        // Exportar para PDF
+        function openExportModal() {
+            document.getElementById('exportModal').classList.add('show');
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModal').classList.remove('show');
+        }
+
+        function exportToPDF() {
+            const fileName = document.getElementById('pdfFileName').value || 'SRE-2026-Pitch-Deck';
+            const orientation = document.getElementById('pdfOrientation').value;
+            
+            const element = document.querySelector('.slide-container');
+            const opt = {
+                margin: 10,
+                filename: `${fileName}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { orientation: orientation, unit: 'mm', format: 'a4' }
+            };
+            
+            html2pdf().set(opt).from(element).save();
+            closeExportModal();
+        }
+
+        // Utility
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Inicializar
+        renderSlides();
+    </script>
+</body>
+</html>
